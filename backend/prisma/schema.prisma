@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TipeLayanan {
+  Kiloan
+  Satuan
+}
+
+enum PaketLayanan {
+  Reguler
+  Express
+}
+
+enum StatusOrder {
+  Diterima
+  Diproses
+  Selesai
+  Diambil
+  Dibatalkan
+}
+
+model Pelanggan {
+  id_pelanggan  Int      @id @default(autoincrement())
+  nama          String
+  email         String   @unique
+  password_hash String
+  no_hp         String
+  alamat        String   @default("")
+  created_at    DateTime @default(now())
+
+  orders Order[]
+
+  @@map("pelanggan")
+}
+
+model Karyawan {
+  id_karyawan   Int      @id @default(autoincrement())
+  nama          String
+  email         String   @unique
+  password_hash String
+  no_hp         String
+  jabatan       String   @default("Staf Operasional")
+  created_at    DateTime @default(now())
+
+  orders       Order[]
+  log_statuses LogStatus[]
+
+  @@map("karyawan")
+}
+
+model Layanan {
+  id_layanan    Int          @id @default(autoincrement())
+  nama_layanan  String
+  tipe_layanan  TipeLayanan
+  paket         PaketLayanan
+  harga_satuan  Decimal      @db.Decimal(12, 2)
+  satuan        String
+  estimasi_hari Int
+  estimasi_jam  Int          @default(24)
+  estimasi_teks String       @default("1 hari")
+  status_aktif  Boolean      @default(true)
+
+  detail_orders DetailOrder[]
+
+  @@unique([nama_layanan, tipe_layanan, paket])
+  @@map("layanan")
+}
+
+model Order {
+  id_order           Int         @id @default(autoincrement())
+  kode_order         String      @unique
+  kode_pengambilan   String
+  id_pelanggan       Int
+  id_karyawan        Int?
+  metode_pengantaran String      @default("Antar di Tempat")
+  alamat_jemput      String?
+  tgl_masuk          DateTime    @default(now())
+  estimasi_selesai   DateTime?
+  tgl_selesai        DateTime?
+  tgl_diambil        DateTime?
+  status             StatusOrder @default(Diterima)
+  total_harga        Decimal     @db.Decimal(12, 2)
+  catatan            String?
+
+  pelanggan     Pelanggan     @relation(fields: [id_pelanggan], references: [id_pelanggan])
+  karyawan      Karyawan?     @relation(fields: [id_karyawan], references: [id_karyawan])
+  detail_orders DetailOrder[]
+  pembayarans   Pembayaran[]
+  log_statuses  LogStatus[]
+
+  @@map("orders")
+}
+
+model DetailOrder {
+  id_detail               Int      @id @default(autoincrement())
+  id_order                Int
+  id_layanan              Int
+  jumlah                  Decimal  @db.Decimal(10, 2)
+  berat_aktual            Decimal? @db.Decimal(10, 2)
+  harga_satuan_saat_order Decimal  @db.Decimal(12, 2)
+  subtotal                Decimal  @db.Decimal(12, 2)
+
+  order   Order   @relation(fields: [id_order], references: [id_order], onDelete: Cascade)
+  layanan Layanan @relation(fields: [id_layanan], references: [id_layanan])
+
+  @@map("detail_order")
+}
+
+model Pembayaran {
+  id_pembayaran Int      @id @default(autoincrement())
+  id_order      Int
+  metode        String
+  jumlah_bayar  Decimal  @db.Decimal(12, 2)
+  tgl_bayar     DateTime @default(now())
+  catatan       String?
+
+  order Order @relation(fields: [id_order], references: [id_order], onDelete: Cascade)
+
+  @@map("pembayaran")
+}
+
+model LogStatus {
+  id_log      Int      @id @default(autoincrement())
+  id_order    Int
+  id_karyawan Int?
+  status_lama String
+  status_baru String
+  waktu_ubah  DateTime @default(now())
+  keterangan  String?
+
+  order    Order     @relation(fields: [id_order], references: [id_order], onDelete: Cascade)
+  karyawan Karyawan? @relation(fields: [id_karyawan], references: [id_karyawan])
+
+  @@map("log_status")
+}
+
+model Pengaturan {
+  id_pengaturan          Int     @id @default(1)
+  nama_laundry           String  @default("BUIH Laundry")
+  tagline                String  @default("Cuci Praktis, Bersih Maksimal")
+  alamat                 String  @default("Jl. Raya Kaliraya No. 12, Kec. Beji, Depok, Kota Depok")
+  jam_operasional        String  @default("Senin – Sabtu, 08.00 – 20.00 WIB")
+  no_whatsapp            String  @default("6281234567890")
+  batas_pengambilan_hari Int     @default(7)
+  denda_per_hari         Decimal @default(2000) @db.Decimal(12, 2)
+  maks_denda_persen      Int     @default(50)
+  template_wa_selesai    String  @default("Halo {nama}, cucian Anda dengan kode {kode_order} sudah SELESAI dan siap diambil di BUIH Laundry. Total tagihan: {total}.")
+  template_wa_pengingat  String  @default("Halo {nama}, pengingat ramah dari BUIH Laundry. Cucian {kode_order} sudah selesai sejak {tgl_selesai}. Mohon segera diambil sebelum melewati batas 7 hari untuk menghindari denda keterlambatan.")
+
+  @@map("pengaturan")
+}
