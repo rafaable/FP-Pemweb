@@ -1,5 +1,23 @@
+# Dependencies
 node_modules/
-.env
+**/node_modules/
+
+# Build output
 dist/
-.DS_Store
+**/dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Document files
+*.doc
+*.docx
+
+# Log files
 *.log
+
+# System files
+.DS_Store
+Thumbs.db
